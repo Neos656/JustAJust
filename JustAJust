@@ -1,0 +1,578 @@
+-- JustAHub.lua
+local JustAHub = {}
+JustAHub.__index = JustAHub
+
+-- Конфигурация стилей
+JustAHub.Config = {
+    MainColor = Color3.fromRGB(30, 30, 40),
+    TabColor = Color3.fromRGB(40, 40, 50),
+    ActiveColor = Color3.fromRGB(120, 80, 200),
+    TextColor = Color3.fromRGB(200, 200, 200),
+    TextSize = 14,
+    Font = Enum.Font.Gotham
+}
+
+-- Создание нового экземпляра хаба
+function JustAHub.new()
+    if getgenv().JustAHub_Active then
+        local self = getgenv().JustAHub_Instance
+        self:ShowWarning("You already use this script. If you want use new script you must close hub.\nAre u Sure u want close \"Just A Hub\"?")
+        return self
+    end
+    
+    local self = setmetatable({}, JustAHub)
+    getgenv().JustAHub_Active = true
+    getgenv().JustAHub_Instance = self
+    self.Displays = {}
+    self.ConfigState = {} -- Таблица для хранения состояния настроек
+    self:CreateGUI()
+    self:LoadAutoConfig() -- Проверка автозагрузки при инициализации
+    return self
+end
+
+-- Создание основного GUI с вкладками
+function JustAHub:CreateGUI()
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "JustAHubLib"
+    ScreenGui.Parent = game:GetService("CoreGui")
+    ScreenGui.ResetOnSpawn = false
+    
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Size = UDim2.new(0, 300, 0, 400)
+    mainFrame.Position = UDim2.new(0.5, -150, 0.5, -200)
+    mainFrame.BackgroundColor3 = self.Config.MainColor
+    mainFrame.BackgroundTransparency = 0.2
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Parent = ScreenGui
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.1, 0)
+    corner.Parent = mainFrame
+    
+    local titleText = Instance.new("TextLabel")
+    titleText.Size = UDim2.new(1, -10, 0, 30)
+    titleText.Position = UDim2.new(0, 5, 0, 5)
+    titleText.BackgroundTransparency = 1
+    titleText.Text = "Just A Hub v2.0"
+    titleText.TextColor3 = self.Config.TextColor
+    titleText.TextSize = 18
+    titleText.Font = Enum.Font.GothamBold
+    titleText.TextXAlignment = Enum.TextXAlignment.Center
+    titleText.Parent = mainFrame
+    
+    -- Вкладки
+    local tabFrame = Instance.new("Frame")
+    tabFrame.Size = UDim2.new(1, -10, 0, 30)
+    tabFrame.Position = UDim2.new(0, 5, 0, 35)
+    tabFrame.BackgroundTransparency = 1
+    tabFrame.Parent = mainFrame
+    
+    local tab1Button = Instance.new("TextButton")
+    tab1Button.Size = UDim2.new(0.5, -5, 0, 30)
+    tab1Button.Position = UDim2.new(0, 0, 0, 0)
+    tab1Button.BackgroundColor3 = self.Config.ActiveColor
+    tab1Button.Text = "Main"
+    tab1Button.TextColor3 = self.Config.TextColor
+    tab1Button.TextSize = self.Config.TextSize
+    tab1Button.Font = self.Config.Font
+    tab1Button.Parent = tabFrame
+    
+    local tab1Corner = Instance.new("UICorner")
+    tab1Corner.CornerRadius = UDim.new(0.1, 0)
+    tab1Corner.Parent = tab1Button
+    
+    local tab2Button = Instance.new("TextButton")
+    tab2Button.Size = UDim2.new(0.5, -5, 0, 30)
+    tab2Button.Position = UDim2.new(0.5, 5, 0, 0)
+    tab2Button.BackgroundColor3 = self.Config.TabColor
+    tab2Button.BackgroundTransparency = 0.2
+    tab2Button.Text = "Settings"
+    tab2Button.TextColor3 = self.Config.TextColor
+    tab2Button.TextSize = self.Config.TextSize
+    tab2Button.Font = self.Config.Font
+    tab2Button.Parent = tabFrame
+    
+    local tab2Corner = Instance.new("UICorner")
+    tab2Corner.CornerRadius = UDim.new(0.1, 0)
+    tab2Corner.Parent = tab2Button
+    
+    local contentFrame = Instance.new("ScrollingFrame")
+    contentFrame.Size = UDim2.new(1, -10, 1, -70)
+    contentFrame.Position = UDim2.new(0, 5, 0, 65)
+    contentFrame.BackgroundTransparency = 1
+    contentFrame.ScrollBarThickness = 5
+    contentFrame.CanvasSize = UDim2.new(0, 0, 0, 740)
+    contentFrame.Parent = mainFrame
+    
+    local settingsFrame = Instance.new("ScrollingFrame")
+    settingsFrame.Size = UDim2.new(1, -10, 1, -70)
+    settingsFrame.Position = UDim2.new(0, 5, 0, 65)
+    settingsFrame.BackgroundTransparency = 1
+    settingsFrame.ScrollBarThickness = 5
+    settingsFrame.CanvasSize = UDim2.new(0, 0, 0, 200)
+    settingsFrame.Visible = false
+    settingsFrame.Parent = mainFrame
+    
+    tab1Button.MouseButton1Click:Connect(function()
+        contentFrame.Visible = true
+        settingsFrame.Visible = false
+        tab1Button.BackgroundColor3 = self.Config.ActiveColor
+        tab1Button.BackgroundTransparency = 0
+        tab2Button.BackgroundColor3 = self.Config.TabColor
+        tab2Button.BackgroundTransparency = 0.2
+    end)
+    
+    tab2Button.MouseButton1Click:Connect(function()
+        contentFrame.Visible = false
+        settingsFrame.Visible = true
+        tab1Button.BackgroundColor3 = self.Config.TabColor
+        tab1Button.BackgroundTransparency = 0.2
+        tab2Button.BackgroundColor3 = self.Config.ActiveColor
+        tab2Button.BackgroundTransparency = 0
+    end)
+    
+    self.ScreenGui = ScreenGui
+    self.MainFrame = mainFrame
+    self.ContentFrame = contentFrame
+    self.SettingsFrame = settingsFrame
+    self:CreateSettingsTab()
+end
+
+-- Создание вкладки Settings
+function JustAHub:CreateSettingsTab()
+    local configLabel = Instance.new("TextLabel")
+    configLabel.Size = UDim2.new(1, -10, 0, 30)
+    configLabel.Position = UDim2.new(0, 5, 0, 10)
+    configLabel.BackgroundTransparency = 1
+    configLabel.Text = "Config Management"
+    configLabel.TextColor3 = Color3.fromRGB(120, 80, 200)
+    configLabel.TextSize = 18
+    configLabel.Font = Enum.Font.GothamBold
+    configLabel.TextXAlignment = Enum.TextXAlignment.Left
+    configLabel.Parent = self.SettingsFrame
+    
+    local configNameBox = Instance.new("TextBox")
+    configNameBox.Size = UDim2.new(1, -10, 0, 30)
+    configNameBox.Position = UDim2.new(0, 5, 0, 45)
+    configNameBox.BackgroundColor3 = self.Config.TabColor
+    configNameBox.BackgroundTransparency = 0.2
+    configNameBox.Text = "Config Name"
+    configNameBox.TextColor3 = self.Config.TextColor
+    configNameBox.TextSize = self.Config.TextSize
+    configNameBox.Font = self.Config.Font
+    configNameBox.ClearTextOnFocus = true
+    configNameBox.Parent = self.SettingsFrame
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.1, 0)
+    corner.Parent = configNameBox
+    
+    local saveButton = Instance.new("TextButton")
+    saveButton.Size = UDim2.new(0.48, 0, 0, 30)
+    saveButton.Position = UDim2.new(0, 5, 0, 80)
+    saveButton.BackgroundColor3 = self.Config.TabColor
+    saveButton.BackgroundTransparency = 0.2
+    saveButton.Text = "Save Config"
+    saveButton.TextColor3 = self.Config.TextColor
+    saveButton.TextSize = self.Config.TextSize
+    saveButton.Font = self.Config.Font
+    saveButton.Parent = self.SettingsFrame
+    
+    local saveCorner = Instance.new("UICorner")
+    saveCorner.CornerRadius = UDim.new(0.1, 0)
+    saveCorner.Parent = saveButton
+    
+    local loadButton = Instance.new("TextButton")
+    loadButton.Size = UDim2.new(0.48, 0, 0, 30)
+    loadButton.Position = UDim2.new(0.5, 5, 0, 80)
+    loadButton.BackgroundColor3 = self.Config.TabColor
+    loadButton.BackgroundTransparency = 0.2
+    loadButton.Text = "Load Config"
+    loadButton.TextColor3 = self.Config.TextColor
+    loadButton.TextSize = self.Config.TextSize
+    loadButton.Font = self.Config.Font
+    loadButton.Parent = self.SettingsFrame
+    
+    local loadCorner = Instance.new("UICorner")
+    loadCorner.CornerRadius = UDim.new(0.1, 0)
+    loadCorner.Parent = loadButton
+    
+    local autoLoadButton = Instance.new("TextButton")
+    autoLoadButton.Size = UDim2.new(1, -10, 0, 30)
+    autoLoadButton.Position = UDim2.new(0, 5, 0, 115)
+    autoLoadButton.BackgroundColor3 = self.Config.TabColor
+    autoLoadButton.BackgroundTransparency = 0.2
+    autoLoadButton.Text = "Set Auto-Load"
+    autoLoadButton.TextColor3 = self.Config.TextColor
+    autoLoadButton.TextSize = self.Config.TextSize
+    autoLoadButton.Font = self.Config.Font
+    autoLoadButton.Parent = self.SettingsFrame
+    
+    local autoLoadCorner = Instance.new("UICorner")
+    autoLoadCorner.CornerRadius = UDim.new(0.1, 0)
+    autoLoadCorner.Parent = autoLoadButton
+    
+    local TweenService = game:GetService("TweenService")
+    local hoverInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    
+    saveButton.MouseEnter:Connect(function()
+        TweenService:Create(saveButton, hoverInfo, {BackgroundTransparency = 0, Size = UDim2.new(0.48, 0, 0, 31)}):Play()
+    end)
+    saveButton.MouseLeave:Connect(function()
+        TweenService:Create(saveButton, hoverInfo, {BackgroundTransparency = 0.2, Size = UDim2.new(0.48, 0, 0, 30)}):Play()
+    end)
+    
+    loadButton.MouseEnter:Connect(function()
+        TweenService:Create(loadButton, hoverInfo, {BackgroundTransparency = 0, Size = UDim2.new(0.48, 0, 0, 31)}):Play()
+    end)
+    loadButton.MouseLeave:Connect(function()
+        TweenService:Create(loadButton, hoverInfo, {BackgroundTransparency = 0.2, Size = UDim2.new(0.48, 0, 0, 30)}):Play()
+    end)
+    
+    autoLoadButton.MouseEnter:Connect(function()
+        TweenService:Create(autoLoadButton, hoverInfo, {BackgroundTransparency = 0, Size = UDim2.new(1, -10, 0, 31)}):Play()
+    end)
+    autoLoadButton.MouseLeave:Connect(function()
+        TweenService:Create(autoLoadButton, hoverInfo, {BackgroundTransparency = 0.2, Size = UDim2.new(1, -10, 0, 30)}):Play()
+    end)
+    
+    saveButton.MouseButton1Click:Connect(function()
+        self:SaveConfig(configNameBox.Text)
+    end)
+    
+    loadButton.MouseButton1Click:Connect(function()
+        self:LoadConfig(configNameBox.Text)
+    end)
+    
+    autoLoadButton.MouseButton1Click:Connect(function()
+        self:SetAutoConfig(configNameBox.Text)
+    end)
+end
+
+-- Сохранение конфига
+function JustAHub:SaveConfig(configName)
+    if not configName or configName == "" then
+        self:ShowWarning("Please enter a valid config name.")
+        return
+    end
+    
+    local HttpService = game:GetService("HttpService")
+    local configData = HttpService:JSONEncode(self.ConfigState)
+    
+    local folderPath = "JustAHub/Configs"
+    if not isfolder(folderPath) then
+        makefolder(folderPath)
+    end
+    
+    local filePath = folderPath .. "/" .. configName .. ".json"
+    writefile(filePath, configData)
+    self:ShowWarning("Config '" .. configName .. "' saved successfully!")
+end
+
+-- Загрузка конфига
+function JustAHub:LoadConfig(configName)
+    if not configName or configName == "" then
+        self:ShowWarning("Please enter a valid config name.")
+        return
+    end
+    
+    local filePath = "JustAHub/Configs/" .. configName .. ".json"
+    if not isfile(filePath) then
+        self:ShowWarning("Config '" .. configName .. "' not found!")
+        return
+    end
+    
+    local HttpService = game:GetService("HttpService")
+    local configData = HttpService:JSONDecode(readfile(filePath))
+    
+    for key, value in pairs(configData) do
+        self.ConfigState[key] = value
+        if self.ConfigCallbacks[key] then
+            self.ConfigCallbacks[key](value)
+        end
+    end
+    self:ShowWarning("Config '" .. configName .. "' loaded successfully!")
+end
+
+-- Установка автозагрузки конфига
+function JustAHub:SetAutoConfig(configName)
+    if not configName or configName == "" then
+        self:ShowWarning("Please enter a valid config name.")
+        return
+    end
+    
+    local filePath = "JustAHub/Configs/" .. configName .. ".json"
+    if not isfile(filePath) then
+        self:ShowWarning("Config '" .. configName .. "' not found!")
+        return
+    end
+    
+    writefile("JustAHub/AutoConfig.txt", configName)
+    self:ShowWarning("Auto-load set to '" .. configName .. "'!")
+end
+
+-- Загрузка автоконфига при старте
+function JustAHub:LoadAutoConfig()
+    if isfile("JustAHub/AutoConfig.txt") then
+        local configName = readfile("JustAHub/AutoConfig.txt")
+        if isfile("JustAHub/Configs/" .. configName .. ".json") then
+            self:LoadConfig(configName)
+        end
+    end
+end
+
+-- Метод для показа предупреждения
+function JustAHub:ShowWarning(message)
+    local warningGui = Instance.new("ScreenGui")
+    warningGui.Parent = game:GetService("CoreGui")
+    warningGui.ResetOnSpawn = false
+    
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 300, 0, 150)
+    frame.Position = UDim2.new(0.5, -150, 0.5, -75)
+    frame.BackgroundColor3 = self.Config.MainColor
+    frame.BackgroundTransparency = 0.2
+    frame.Parent = warningGui
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.1, 0)
+    corner.Parent = frame
+    
+    local messageText = Instance.new("TextLabel")
+    messageText.Size = UDim2.new(1, -20, 0, 100)
+    messageText.Position = UDim2.new(0, 10, 0, 10)
+    messageText.BackgroundTransparency = 1
+    messageText.Text = message
+    messageText.TextColor3 = self.Config.TextColor
+    messageText.TextSize = self.Config.TextSize
+    messageText.Font = self.Config.Font
+    messageText.TextWrapped = true
+    messageText.Parent = frame
+    
+    local closeButton = Instance.new("TextButton")
+    closeButton.Size = UDim2.new(0, 100, 0, 30)
+    closeButton.Position = UDim2.new(0.5, -50, 1, -40)
+    closeButton.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+    closeButton.Text = "OK"
+    closeButton.TextColor3 = self.Config.TextColor
+    closeButton.TextSize = self.Config.TextSize
+    closeButton.Font = self.Config.Font
+    closeButton.Parent = frame
+    
+    local closeCorner = Instance.new("UICorner")
+    closeCorner.CornerRadius = UDim.new(0.1, 0)
+    closeCorner.Parent = closeButton
+    
+    closeButton.MouseButton1Click:Connect(function()
+        warningGui:Destroy()
+    end)
+end
+
+-- Метод для создания заголовка
+function JustAHub:CreateLabel(text, positionY)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -10, 0, 30)
+    label.Position = UDim2.new(0, 5, 0, positionY)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(120, 80, 200)
+    label.TextSize = 18
+    label.Font = Enum.Font.GothamBold
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = self.ContentFrame
+    
+    return label
+end
+
+-- Метод для создания тоггла
+function JustAHub:CreateToggle(name, positionY, callback)
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(1, -10, 0, 30)
+    toggle.Position = UDim2.new(0, 5, 0, positionY)
+    toggle.BackgroundColor3 = self.Config.TabColor
+    toggle.BackgroundTransparency = 0.2
+    toggle.Text = name .. ": OFF"
+    toggle.TextColor3 = self.Config.TextColor
+    toggle.TextSize = self.Config.TextSize
+    toggle.Font = self.Config.Font
+    toggle.Parent = self.ContentFrame
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.1, 0)
+    corner.Parent = toggle
+    
+    local isOn = self.ConfigState[name] or false
+    toggle.Text = name .. (isOn and ": ON" or ": OFF")
+    toggle.BackgroundColor3 = isOn and self.Config.ActiveColor or self.Config.TabColor
+    toggle.BackgroundTransparency = isOn and 0 or 0.2
+    
+    self.ConfigCallbacks = self.ConfigCallbacks or {}
+    self.ConfigCallbacks[name] = callback
+    self.ConfigState[name] = isOn
+    
+    toggle.MouseButton1Click:Connect(function()
+        isOn = not isOn
+        toggle.Text = name .. (isOn and ": ON" or ": OFF")
+        toggle.BackgroundColor3 = isOn and self.Config.ActiveColor or self.Config.TabColor
+        toggle.BackgroundTransparency = isOn and 0 or 0.2
+        self.ConfigState[name] = isOn
+        callback(isOn)
+    end)
+    
+    local TweenService = game:GetService("TweenService")
+    local hoverInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    toggle.MouseEnter:Connect(function()
+        TweenService:Create(toggle, hoverInfo, {BackgroundTransparency = 0, Size = UDim2.new(1, -10, 0, 31)}):Play()
+    end)
+    toggle.MouseLeave:Connect(function()
+        TweenService:Create(toggle, hoverInfo, {BackgroundTransparency = isOn and 0 or 0.2, Size = UDim2.new(1, -10, 0, 30)}):Play()
+    end)
+    
+    return toggle
+end
+
+-- Метод для создания кнопки
+function JustAHub:CreateButton(name, positionY, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(0.48, 0, 0, 30)
+    button.Position = UDim2.new(0, 5, 0, positionY)
+    button.BackgroundColor3 = self.Config.TabColor
+    button.BackgroundTransparency = 0.2
+    button.Text = name
+    button.TextColor3 = self.Config.TextColor
+    button.TextSize = self.Config.TextSize
+    button.Font = self.Config.Font
+    button.Parent = self.ContentFrame
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.1, 0)
+    corner.Parent = button
+    
+    button.MouseButton1Click:Connect(callback)
+    
+    local TweenService = game:GetService("TweenService")
+    local hoverInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    button.MouseEnter:Connect(function()
+        TweenService:Create(button, hoverInfo, {BackgroundTransparency = 0, Size = UDim2.new(0.48, 0, 0, 31)}):Play()
+    end)
+    button.MouseLeave:Connect(function()
+        TweenService:Create(button, hoverInfo, {BackgroundTransparency = 0.2, Size = UDim2.new(0.48, 0, 0, 30)}):Play()
+    end)
+    
+    return button
+end
+
+-- Метод для создания текстового поля
+function JustAHub:CreateTextBox(name, positionY, defaultText, callback)
+    local textBox = Instance.new("TextBox")
+    textBox.Size = UDim2.new(0.48, 0, 0, 30)
+    textBox.Position = UDim2.new(0.5, 5, 0, positionY)
+    textBox.BackgroundColor3 = self.Config.TabColor
+    textBox.BackgroundTransparency = 0.2
+    textBox.Text = defaultText
+    textBox.TextColor3 = self.Config.TextColor
+    textBox.TextSize = self.Config.TextSize
+    textBox.Font = self.Config.Font
+    textBox.ClearTextOnFocus = false
+    textBox.Parent = self.ContentFrame
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.1, 0)
+    corner.Parent = textBox
+    
+    self.ConfigState[name] = defaultText
+    self.ConfigCallbacks = self.ConfigCallbacks or {}
+    self.ConfigCallbacks[name] = callback
+    
+    textBox.FocusLost:Connect(function()
+        self.ConfigState[name] = textBox.Text
+        callback(textBox.Text)
+    end)
+    
+    return textBox
+end
+
+-- Метод для создания дисплея
+function JustAHub:CreateDisplay(name, initialText, updateCallback)
+    local displayGui = Instance.new("ScreenGui")
+    displayGui.Name = name
+    displayGui.Parent = game:GetService("CoreGui")
+    displayGui.ResetOnSpawn = false
+    
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Size = UDim2.new(0, 150, 0, 30)
+    mainFrame.Position = UDim2.new(0, 10, 0, 10)
+    mainFrame.BackgroundColor3 = self.Config.MainColor
+    mainFrame.BackgroundTransparency = 0.5
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Parent = displayGui
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0.1, 0)
+    corner.Parent = mainFrame
+    
+    local displayText = Instance.new("TextLabel")
+    displayText.Size = UDim2.new(1, -10, 1, -5)
+    displayText.Position = UDim2.new(0, 5, 0, 2)
+    displayText.BackgroundTransparency = 1
+    displayText.Text = initialText
+    displayText.TextColor3 = self.Config.TextColor
+    displayText.TextSize = self.Config.TextSize
+    displayText.Font = self.Config.Font
+    displayText.TextXAlignment = Enum.TextXAlignment.Left
+    displayText.Parent = mainFrame
+    
+    local connection
+    if updateCallback then
+        connection = game:GetService("RunService").Heartbeat:Connect(function()
+            if displayGui.Parent then
+                displayText.Text = updateCallback()
+            end
+        end)
+    end
+    
+    return displayGui, displayText, connection
+end
+
+-- Обновление позиций дисплеев
+function JustAHub:UpdateDisplayPositions()
+    local yOffset = 10
+    for _, display in ipairs(self.Displays or {}) do
+        if display.Enabled and display.Gui then
+            display.Gui.MainFrame.Position = UDim2.new(0, 10, 0, yOffset)
+            yOffset = yOffset + 40
+        end
+    end
+end
+
+-- Переключение видимости хаба
+function JustAHub:ToggleVisibility()
+    if self.ScreenGui then
+        self.ScreenGui.Enabled = not self.ScreenGui.Enabled
+    end
+end
+
+-- Уничтожение хаба
+function JustAHub:Destroy()
+    if self.ScreenGui then
+        self.ScreenGui:Destroy()
+    end
+    for _, display in ipairs(self.Displays or {}) do
+        if display.Gui then
+            display.Gui:Destroy()
+        end
+        if display.Connection then
+            display.Connection:Disconnect()
+        end
+        if display.AddedConn then
+            display.AddedConn:Disconnect()
+        end
+        if display.RemovingConn then
+            display.RemovingConn:Disconnect()
+        end
+    end
+    getgenv().JustAHub_Active = false
+    getgenv().JustAHub_Instance = nil
+end
+
+return JustAHub
